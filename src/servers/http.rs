@@ -11,6 +11,10 @@ fn delay(s: u64) {
     std::thread::sleep(Duration::from_secs(s));
 }
 
+pub fn simple_init_server() -> anyhow::Result<EspHttpServer<'static>, anyhow::Error> {
+    let mut server = EspHttpServer::new(&Default::default()).unwrap();
+    Ok(server)
+}
 pub fn init_server(
     led_pin: Arc<Mutex<PinDriver<'static, Output>>>,
     servo1: Arc<Mutex<LedcDriver<'static>>>,

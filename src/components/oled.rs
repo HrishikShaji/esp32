@@ -32,10 +32,17 @@ pub fn initiate_display(
     let mut display = Ssd1306::new(interface, DisplaySize128x64, DisplayRotation::Rotate0)
         .into_buffered_graphics_mode();
 
-    match display.init() {
-        Ok(()) => println!("OLED initialized successfully"),
-        Err(err) => {
-            println!("OLED initialization failed: {:?}", err);
+    esp_idf_hal::delay::FreeRtos::delay_ms(100);
+    for attempt in 1..=5 {
+        match display.init() {
+            Ok(()) => {
+                println!("OLED init ok (attempt {attempt})");
+                break;
+            }
+            Err(e) => {
+                println!("OLED init failed ({attempt}): {:?}", e);
+                esp_idf_hal::delay::FreeRtos::delay_ms(100);
+            }
         }
     }
 
@@ -49,15 +56,19 @@ pub fn render_text(
         BufferedGraphicsMode<DisplaySize128x64>,
     >,
     text: &str,
-) {
-    display.clear(BinaryColor::Off).unwrap();
+) -> bool {
+    let _ = display.clear(BinaryColor::Off);
     let style = MonoTextStyle::new(&FONT_6X10, BinaryColor::On);
+    let _ = Text::new(text, Point::new(0, 16), style).draw(display);
 
-    Text::new(text, Point::new(0, 16), style)
-        .draw(display)
-        .unwrap();
-
-    display.flush().unwrap();
-
-    println!("OLED text displayed successfully");
+    for attempt in 1..=3 {
+        match display.flush() {
+            Ok(()) => return true,
+            Err(e) => {
+                println!("OLED flush failed (attempt {attempt}): {:?}", e);
+                esp_idf_hal::delay::FreeRtos::delay_ms(20);
+            }
+        }
+    }
+    false
 }

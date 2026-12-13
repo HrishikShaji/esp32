@@ -1,3 +1,4 @@
+use accel_stepper::Device;
 use esp_idf_hal::gpio::{Output, OutputPin, PinDriver};
 
 pub struct Stepper {
@@ -5,6 +6,15 @@ pub struct Stepper {
     p2: PinDriver<'static, Output>,
     p3: PinDriver<'static, Output>,
     p4: PinDriver<'static, Output>,
+}
+
+impl Device for Stepper {
+    type Error = ();
+
+    fn step(&mut self, ctx: &accel_stepper::StepContext) -> Result<(), Self::Error> {
+        self.step(ctx.position);
+        Ok(())
+    }
 }
 
 impl Stepper {

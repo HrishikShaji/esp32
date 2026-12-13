@@ -29,6 +29,7 @@ heapless = "0.9.1"
 ssd1306 = "0.10"
 embedded-graphics = "0.8"
 embedded-hal = "1.0.0"
+accel-stepper = { version = "0.1.0", features = ["std"] }
 
 [build-dependencies]
 embuild = "0.33.5"

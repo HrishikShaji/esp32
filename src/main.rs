@@ -4,9 +4,10 @@ mod servers;
 
 use crate::components::led_matrix::{Max7219, NUM};
 use crate::components::oled::{initiate_display, render_text};
-use crate::components::stepper;
+use crate::components::stepper::{self, Stepper};
 use crate::connections::wifi::simple_connect_wifi;
 use crate::servers::http::simple_init_server;
+use accel_stepper::{Driver, OperatingSystemClock};
 use esp_idf_hal::adc::attenuation::DB_12;
 use esp_idf_hal::adc::oneshot::config::AdcChannelConfig;
 use esp_idf_hal::adc::oneshot::{AdcChannelDriver, AdcDriver};
@@ -15,6 +16,7 @@ use esp_idf_hal::gpio::{Input, Output, PinDriver, Pull};
 use esp_idf_hal::peripherals::Peripherals;
 use esp_idf_svc::http::server::EspHttpServer;
 use esp_idf_svc::http::Method::Get;
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -42,12 +44,28 @@ fn main() {
     let _wifi = simple_connect_wifi(peripherals.modem);
     let mut server = simple_init_server().unwrap();
 
-    let mut stepper = Arc::new(Mutex::new(stepper::Stepper::new(
+    let mut driver = Driver::default();
+
+    driver.set_max_speed(500.0);
+    driver.set_acceleration(200.0);
+
+    let driver = Arc::new(Mutex::new(driver));
+    let endpoint_driver = driver.clone();
+    let clock = OperatingSystemClock::new();
+
+    // let mut stepper = Arc::new(Mutex::new(stepper::Stepper::new(
+    //     peripherals.pins.gpio18,
+    //     peripherals.pins.gpio19,
+    //     peripherals.pins.gpio21,
+    //     peripherals.pins.gpio22,
+    // )));
+
+    let mut stepper = stepper::Stepper::new(
         peripherals.pins.gpio18,
         peripherals.pins.gpio19,
         peripherals.pins.gpio21,
         peripherals.pins.gpio22,
-    )));
+    );
 
     let _home_route = server.fn_handler(
         "/",
@@ -59,13 +77,28 @@ fn main() {
         },
     );
     let _stepper_route = server.fn_handler("/stepper", Get, move |req| -> anyhow::Result<()> {
-        let mut s = stepper.lock().unwrap();
-        for i in 0..1000 {
-            s.step(i);
-            std::thread::sleep(Duration::from_millis(2));
-        }
+        // let mut s = stepper.lock().unwrap();
+        // for i in 0..1000 {
+        //     s.step(i);
+        //     std::thread::sleep(Duration::from_millis(2));
+        // }
+        //
+        // s.stop();
 
-        s.stop();
+        let uri = req.uri();
+        let parts = uri
+            .split_once('?')
+            .map(|(_, query_params)| query_params)
+            .unwrap_or("");
+
+        let params: HashMap<&str, &str> = parts
+            .split("&")
+            .filter_map(|param| param.split_once("="))
+            .collect();
+
+        let movement_command: i64 = params.get("command").unwrap_or(&"").parse().unwrap_or(0);
+
+        endpoint_driver.lock().unwrap().move_by(movement_command);
 
         Ok(())
     });
@@ -208,6 +241,7 @@ fn main() {
         // }
         // joystick_button_pressed = joystick_pressed;
         //
-        FreeRtos::delay_ms(1);
+        driver.lock().unwrap().poll(&mut stepper, &clock).unwrap();
+        FreeRtos::delay_ms(2);
     }
 }

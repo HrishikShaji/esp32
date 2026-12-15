@@ -16,6 +16,7 @@ use esp_idf_hal::gpio::{Input, Output, PinDriver, Pull};
 use esp_idf_hal::peripherals::Peripherals;
 use esp_idf_svc::http::server::EspHttpServer;
 use esp_idf_svc::http::Method::Get;
+use heapless::String;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -41,7 +42,9 @@ fn main() {
     // let scl = peripherals.pins.gpio22;
     // let i2c_driver = peripherals.i2c0;
 
-    let _wifi = simple_connect_wifi(peripherals.modem);
+    let ssid: String<32> = String::try_from("Airtel_Airtelwifi").unwrap();
+    let password: String<64> = String::try_from("Hrishik@12345").unwrap();
+    let _wifi = simple_connect_wifi(peripherals.modem, ssid, password);
     let mut server = simple_init_server().unwrap();
 
     let mut driver = Driver::default();

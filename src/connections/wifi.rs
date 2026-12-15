@@ -1,9 +1,12 @@
+use std::time::{Duration, Instant};
+
 use anyhow::{self};
 use embedded_svc::wifi::{AuthMethod, ClientConfiguration, Configuration};
 use esp_idf_hal::modem::Modem;
-use esp_idf_svc::eventloop::EspSystemEventLoop;
+use esp_idf_svc::eventloop::{EspEventLoopType, EspSubscription, EspSystemEventLoop, System};
+use esp_idf_svc::netif::IpEvent;
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
-use esp_idf_svc::wifi::EspWifi;
+use esp_idf_svc::wifi::{EspWifi, WifiEvent};
 use heapless::String;
 
 pub fn scan_wifi(modem: Modem<'static>) -> anyhow::Result<(), anyhow::Error> {
@@ -27,32 +30,46 @@ pub fn scan_wifi(modem: Modem<'static>) -> anyhow::Result<(), anyhow::Error> {
 
 pub fn simple_connect_wifi(
     modem: Modem<'static>,
-) -> anyhow::Result<EspWifi<'static>, anyhow::Error> {
+    ssid: String<32>,
+    password: String<64>,
+) -> anyhow::Result<(
+    EspWifi<'static>,
+    EspSubscription<'static, System>,
+    EspSubscription<'static, System>,
+)> {
     let sysloop = EspSystemEventLoop::take()?;
     let nvs = EspDefaultNvsPartition::take()?;
 
+    let wifi_sub = sysloop.subscribe::<WifiEvent, _>(move |event| {
+        println!("[WIFI EVENT] {:?}", event);
+    })?;
+
+    let ip_sub = sysloop.subscribe::<IpEvent, _>(move |event| {
+        println!("[IP EVENT] {:?}", event);
+    })?;
+
     let mut wifi = EspWifi::new(modem, sysloop, Some(nvs))?;
 
-    let ssid: String<32> = String::try_from("Airtel_Airtelwifi").unwrap();
-    let password: String<64> = String::try_from("Hrishik@12345").unwrap();
-
-    let _wifi = wifi.set_configuration(&Configuration::Client(ClientConfiguration {
+    wifi.set_configuration(&Configuration::Client(ClientConfiguration {
         ssid,
         auth_method: AuthMethod::WPAWPA2Personal,
         password,
         ..Default::default()
-    }));
+    }))?;
 
     wifi.start()?;
-
     wifi.connect()?;
 
-    while !wifi.is_connected().unwrap() {
-        let config = wifi.get_configuration().unwrap();
-        println!("Waiting for station : {:?}", config);
+    let timeout = Duration::from_secs(15);
+    let start = Instant::now();
+
+    while !wifi.is_connected()? {
+        if start.elapsed() > timeout {
+            anyhow::bail!("Wifi connection timed out");
+        }
+        // Yield so the event loop task and idle task can run
+        std::thread::sleep(Duration::from_millis(100));
     }
 
-    println!("Wifi connected");
-
-    Ok(wifi)
+    Ok((wifi, wifi_sub, ip_sub))
 }

@@ -20,7 +20,10 @@ opt-level = "z"
 [dependencies]
 log = "0.4"
 esp-idf-svc = { version = "0.53", features = ["critical-section", "embassy-time-driver", "embassy-sync"] }
-# Remove `generic-queue-8` if you plan to use `embassy-time` WITH `embassy-executor`
+ratatui = { version = "0.30", default-features = false, features = ["std", "layout-cache"] }
+
+mousefood = { version = "0.5.2", features = ["monochrome"] }
+
 embassy-time = { version = "0.5", features = ["generic-queue-8"] }
 anyhow = "1.0.104"
 esp-idf-hal = "0.47.0"

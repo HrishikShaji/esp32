@@ -13,7 +13,10 @@ use esp_idf_hal::adc::oneshot::config::AdcChannelConfig;
 use esp_idf_hal::adc::oneshot::{AdcChannelDriver, AdcDriver};
 use esp_idf_hal::delay::FreeRtos;
 use esp_idf_hal::gpio::{Input, Output, PinDriver, Pull};
+use esp_idf_hal::ledc::config::TimerConfig;
+use esp_idf_hal::ledc::{LedcDriver, LedcTimerDriver};
 use esp_idf_hal::peripherals::Peripherals;
+use esp_idf_hal::units::Hertz;
 use esp_idf_svc::http::server::EspHttpServer;
 use esp_idf_svc::http::Method::Get;
 use heapless::String;
@@ -127,9 +130,22 @@ fn main() {
 
     // let led_pin = Arc::new(Mutex::new(PinDriver::output(peripherals.pins.gpio5).unwrap()));
     //
-    // let servo1_timer = peripherals.ledc.timer1;
-    // let servo1_driver = LedcTimerDriver::new(servo1_timer, &TimerConfig::new().frequency(Hertz(50)).resolution(esp_idf_hal::ledc::Resolution::Bits14)).unwrap();
-    // let servo1 = Arc::new(Mutex::new(LedcDriver::new(peripherals.ledc.channel3, servo1_driver, peripherals.pins.gpio2).unwrap()));
+    let servo1_timer = peripherals.ledc.timer1;
+    let servo1_driver = LedcTimerDriver::new(
+        servo1_timer,
+        &TimerConfig::new()
+            .frequency(Hertz(50))
+            .resolution(esp_idf_hal::ledc::Resolution::Bits14),
+    )
+    .unwrap();
+    let servo1 = Arc::new(Mutex::new(
+        LedcDriver::new(
+            peripherals.ledc.channel3,
+            servo1_driver,
+            peripherals.pins.gpio2,
+        )
+        .unwrap(),
+    ));
     //
     // let servo2_timer = peripherals.ledc.timer2;
     // let servo2_driver = LedcTimerDriver::new(servo2_timer, &TimerConfig::new().frequency(Hertz(50)).resolution(esp_idf_hal::ledc::Resolution::Bits14)).unwrap();

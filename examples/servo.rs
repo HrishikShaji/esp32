@@ -68,10 +68,19 @@ fn main() {
         servo.set_duty(duty);
     }
 
+    fn test_servo(servo: &mut LedcDriver<'static>) {
+        for pulse_us in [544, 1472, 2400] {
+            let duty = pulse_us * servo.get_max_duty() / 20_000;
+            servo.set_duty(duty).unwrap();
+            FreeRtos::delay_ms(1000);
+        }
+    }
+
     let servos: Servos = Arc::new(Mutex::new(vec![
         servo_1, servo_2, servo_3, servo_4, servo_5, servo_6,
     ]));
     let servos_full = servos.clone();
+    let test_servos = servos.clone();
     let _init_zero_route = server.fn_handler(
         "/zero",
         embedded_svc::http::Method::Get,
@@ -88,6 +97,29 @@ fn main() {
         move |_req| -> anyhow::Result<()> {
             for servo in servos_full.lock().unwrap().iter_mut() {
                 init_full(servo);
+            }
+            Ok(())
+        },
+    );
+
+    let _test_servo_route = server.fn_handler(
+        "/test",
+        embedded_svc::http::Method::Post,
+        move |mut req| -> anyhow::Result<()> {
+            let mut buffer = [0u8; 32];
+
+            let len = req.read(&mut buffer)?;
+
+            let servo_number = std::str::from_utf8(&buffer[..len])?.trim().parse::<u8>()?;
+
+            let index = (servo_number - 1) as usize;
+            println!("Servo number: {}", servo_number);
+
+            if let Some(servo) = test_servos.lock().unwrap().get_mut(index) {
+                println!("servo found");
+                test_servo(servo);
+            } else {
+                println!("invalid servo number");
             }
             Ok(())
         },

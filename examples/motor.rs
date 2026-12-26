@@ -45,6 +45,7 @@ fn main() -> anyhow::Result<()> {
     let mut motors = Arc::new(Mutex::new(motors));
     let mut motors_forward = motors.clone();
     let mut motors_reverse = motors.clone();
+    let mut motors_speed = motors.clone();
 
     let ssid: String<32> = String::try_from("Airtel_Airtelwifi").unwrap();
     let password: String<64> = String::try_from("Hrishik@12345").unwrap();
@@ -101,6 +102,22 @@ fn main() -> anyhow::Result<()> {
         move |req| -> anyhow::Result<()> {
             let mut response = req.into_ok_response()?;
             motors.lock().unwrap().stop()?;
+            Ok(())
+        },
+    );
+
+    let _speed_test_route = server.fn_handler(
+        "/speed",
+        embedded_svc::http::Method::Post,
+        move |mut req| -> anyhow::Result<()> {
+            let mut buffer = [0u8; 32];
+
+            let len = req.read(&mut buffer)?;
+
+            let speed = std::str::from_utf8(&buffer[..len])?.trim().parse::<u8>()?;
+            motors_speed.lock().unwrap().motor_a_forward(speed).unwrap();
+            motors_speed.lock().unwrap().motor_b_forward(speed).unwrap();
+
             Ok(())
         },
     );

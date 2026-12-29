@@ -79,8 +79,8 @@ fn main() -> anyhow::Result<()> {
             let mut response = req.into_ok_response()?;
             println!("Forward");
 
-            motors_forward.lock().unwrap().motor_a_forward(70).unwrap();
-            motors_forward.lock().unwrap().motor_b_forward(70).unwrap();
+            motors_forward.lock().unwrap().motor_a_forward(200).unwrap();
+            motors_forward.lock().unwrap().motor_b_forward(200).unwrap();
             Ok(())
         },
     );

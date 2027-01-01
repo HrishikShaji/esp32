@@ -36,3 +36,8 @@ accel-stepper = { version = "0.1.0", features = ["std"] }
 
 [build-dependencies]
 embuild = "0.33.5"
+
+[[package.metadata.esp-idf-sys.extra_components]]
+remote_component = { name = "espressif/esp32-camera", version = "2.2.0" }
+bindings_header = "bindings.h"
+bindings_module = "camera"
